@@ -1,0 +1,3 @@
+This class provides a ResetAllSequences method that queries SQL Server's INFORMATION_SCHEMA schema to identify all sequences and their associated tables and columns and then resets all sequences to valid next values.  In order to identify associated tables and columns, each column that uses a sequence must define a default of NEXT VALUE FOR {sequence name}.  NOTE: the current version of the ResetAllSequences method does not work properly if more than one column uses the same sequence and there is a need to reset the value to something other than 1.  
+
+ResetAllSequences is used by the BaseRepo class when transactions have auto-rollback enabled.
