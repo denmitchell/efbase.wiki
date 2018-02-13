@@ -1,0 +1,1 @@
+This class extends Entity Framework Core's DbContext.  There is just one constructor that requires a DbContextOptions<DbContext> argument.  For an example of usage, see the PersonContext class in EDennis.EFBase.Tests.
