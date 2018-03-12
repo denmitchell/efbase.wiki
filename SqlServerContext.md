@@ -13,8 +13,8 @@ namespace EDennis.EFBase.Tests {
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) {
             if (!optionsBuilder.IsConfigured) {
                 optionsBuilder.UseSqlServer("Data Source=(localdb)\\mssqllocaldb;" + 
-                                   "Initial Catalog=PersonDatabase;Integrated Security=SSPI;")
-                .ReplaceService<IMigrationsSqlGenerator, TemporalMigrationsSqlGenerator>();
+                             "Initial Catalog=PersonDatabase;Integrated Security=SSPI;")
+                .ReplaceService<IMigrationsSqlGenerator,TemporalMigrationsSqlGenerator>();
             }
         }
 
