@@ -1,4 +1,8 @@
-This class provides a generic base repository that uses Entity Framework Core.  There are both synchronous and asynchronous CRUD operations.  Also, there are GetJson and GetJsonAsync methods for retrieving FOR JSON results from SQL Server (2016+).  The class includes a constructor that accepts a SqlServerContext, as well as a bool for autoRollback.  When autoRollback is set to true, all operations will be rolled back (and all sequences reset) upon Dispose of the SqlServerRepo object.  An example of usage:
+This class provides a generic base repository that uses Entity Framework Core.  There are both synchronous and asynchronous CRUD operations.  Also, there are GetJson and GetJsonAsync methods for retrieving FOR JSON results from SQL Server (2016+).  The class includes a constructor that accepts a SqlServerContext, as well as a bool for autoRollback.  When autoRollback is set to true, all operations will be rolled back (and all sequences reset) upon Dispose of the SqlServerRepo object.  
+
+_**To use SqlServerRepo, be sure to extend both SqlServerRepo (for all of your repository classes) and SqlServerContext (for all of your DbContext subclasses).**_
+
+An example of usage:
 
 ```C#
 public class PersonRepo : SqlServerRepo<Person> {
