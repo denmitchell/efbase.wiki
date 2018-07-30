@@ -1,14 +1,13 @@
-This class provides a generic base repository that uses Entity Framework Core.  There are both synchronous and asynchronous CRUD operations.  Also, there are GetJson and GetJsonAsync methods for retrieving FOR JSON results from SQL Server (2016+).  The class includes a constructor that accepts a SqlServerContext, as well as a bool for autoRollback.  When autoRollback is set to true, all operations will be rolled back (and all sequences reset) upon Dispose of the SqlServerRepo object.  
+This class provides a generic base repository that uses Entity Framework Core.  There are both synchronous and asynchronous CRUD operations.  The class includes two constructors -- both of which accept a DbContext and one of which also accepts a TestingTransaction.  
 
-_**To use SqlServerRepo, be sure to extend both SqlServerRepo (for all of your repository classes) and SqlServerContext (for all of your DbContext subclasses).**_
 
 An example of usage:
 
 ```C#
-public class PersonRepo : SqlServerRepo<Person> {
+public class PersonRepo : SqlRepo<Person> {
 
-    public PersonRepo(PersonContext context, bool autoRollback = false) :
-        base(context, autoRollback){}
+    public PersonRepo(PersonContext context, TestingTransaction trans) :
+        base(context, trans){}
 
     public List<Person> GetByLastName(string lastName) {
         var query = _dbset
@@ -18,36 +17,98 @@ public class PersonRepo : SqlServerRepo<Person> {
 }   
 ```
 
+When used with .NET MVC, be sure to configure the Startup class to select the single-param version of the SqlRepo constructor (default transaction behavior) for production scenarios and the two-param version of the SqlRepo for development scenarios (where auto-rollback is desired).
+
 ```C#
-public class RollbackTests {
+namespace PersonProject {
+    public class Startup {
+        public IConfiguration Configuration { get; }
+        public IHostingEnvironment HostingEnvironment { get; set; }
 
-    private PersonContext context;
-
-    public RollbackTests() {
-        context = new PersonContext();
-    }
+        private TestingTransaction<PersonContext> _trans;
+        private PersonContext _transContext;
 
 
-    [Fact]
-    public void GetByLastNameTest(int testId) {
+        public Startup(IConfiguration configuration, IHostingEnvironment hostingEnvironment) {
+            Configuration = configuration;
+            HostingEnvironment = hostingEnvironment;
 
-        // use a using statement with the Repo to support auto-rollback
-        using (var repo = new PersonRepo(context, true)) {
+            if (HostingEnvironment.IsDevelopment()) {
+                _transContext = new PersonContext(new DbContextOptionsBuilder<PersonContext>().UseSqlServer(Configuration["ConnectionStrings:DefaultConnection"]).Options);
+                _trans = new TestingTransaction<PersonContext>(_transContext);
+            }
+        }
 
-            repo.Create(new Person { LastName = "Smith", FirstName = "Jane" });
-            repo.Create(new Person { LastName = "Smith", FirstName = "John" });
-            repo.Create(new Person { LastName = "Jones", FirstName = "Bob" });
 
-            List<Person> persons = repo.GetByLastName("Smith");
+        // This method gets called by the runtime. Use this method to add services to the container.
+        public void ConfigureServices(IServiceCollection services) {
 
-            //FromJsonPath is from EDennis.NetCoreTestingUtilities.Extensions
-            var expected = new List<Person>().FromJsonPath("Smith.json");
-            var actual = repo.GetByLastName("Smith") as List<Person>;
+            services.AddMvc()
+ 
+            services.AddDbContext<PersonContext>(options => {
+                if (HostingEnvironment.IsDevelopment()) {
+                    options.UseSqlServer(
+                    connection:
+                        _trans.Context.Database.GetDbConnection()
+                    );
+                } else {
+                    options.UseSqlServer(Configuration["ConnectionStrings:DefaultConnection"]);
+                }
+            });
 
-            //IsEqual is from EDennis.NetCoreTestingUtilities.Extensions
-            Assert.True(actual.IsEqual(expected, new string[] {"SysStart","SysEnd","SysUserId"}));
+            services.AddTransient<PersonContext, PersonContext>();
 
-         }
-    }
+            if (HostingEnvironment.IsDevelopment()) {
+
+                //register a singleton transaction for dependency injection so
+                //that multiple, independent HTTP operations can be rolled back 
+                services.AddSingleton(_trans);
+
+
+                //register transient repo that uses the dev constructor
+                //in which the second parameter is a TestingTransaction
+                services.AddTransient<PersonRepo, PersonRepo>( provider => {
+                    var context = provider.GetRequiredService<PersonContext>();
+                    var trans = provider.GetRequiredService<TestingTransaction<PersonContext>>();
+                    return new PersonRepo(context, trans);
+                });
+            } else {
+                //register transient repo that uses the production constructor
+                //that omits the TestingTransaction.  In this scenario, the runtime will use
+                //the built-in (default) transaction handling that commits transactions upon
+                //entity framework's call to SaveChanges()
+                services.AddTransient<PersonRepo, PersonRepo>(provider => {
+                    var context = provider.GetRequiredService<PersonContext>();
+                    return new PersonRepo(context);
+                });
+            }
+
+        }
+
+        // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
+        public void Configure(IApplicationBuilder app, IApplicationLifetime appLifetime) {
+
+            appLifetime.ApplicationStopped.Register(OnShutdown);
+
+            if (HostingEnvironment.IsDevelopment()) {
+                app.UseDeveloperExceptionPage();
+            }
+            app.UseStatusCodePages();
+            app.UseStaticFiles();
+            app.UseMvcWithDefaultRoute();
+
+        }
+		
+        /// <summary>
+        /// NOTE: This method will be called by the framework only when the 
+        /// project is launched with a command window (as a "Project", rather than
+        /// as "IISExpress") and the application is stopped by pressing CTRL-C.
+        /// </summary>
+        private void OnShutdown() {
+            if (HostingEnvironment.IsDevelopment()) {
+                _trans.Dispose();
+            }
+        }
+	}
 }
 ```
