@@ -1,0 +1,1 @@
+This class provides a wrapper around IDbContextTransaction and provides automatic resolution (either committing or rolling back) upon disposal of the TestingTransaction object.  It also provides a method for attaching additional contexts to the transaction.

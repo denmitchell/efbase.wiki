@@ -1,1 +1,0 @@
-This class provides a very simple model for returning a JSON string from a FOR JSON SQL statement.  The BaseRepo class uses this model in its GetJson and GetJsonAsync methods.
