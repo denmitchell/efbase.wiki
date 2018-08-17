@@ -1,0 +1,1 @@
+This class is like the UnitTestBase class, but it does not auto-rollback on Dispose.  It does initiate a transaction that can be explicitly rolled back.
