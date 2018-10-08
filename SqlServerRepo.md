@@ -6,7 +6,7 @@ An example of usage:
 ```C#
 public class PersonRepo : SqlRepo<Person> {
 
-    public PersonRepo(PersonContext context, TestingTransaction trans) :
+    public PersonRepo(PersonContext context, TestingTransaction<PersonContext> trans) :
         base(context, trans){}
 
     public List<Person> GetByLastName(string lastName) {
